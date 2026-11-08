@@ -40,7 +40,7 @@
       ]
     },
     {
-      "source": "/(.+)",
+      "source": "/((?!rep-social-share).+)",
       "headers": [
         {
           "key": "X-Robots-Tag",

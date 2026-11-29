@@ -15,4 +15,4 @@ npm test
 
 Add a test by copying one in `tests/smoke.spec.ts`. Keep them short and focused on "can a person still do the main thing".
 
-GitHub Actions: **Actions → Staging smoke tests → Run workflow** runs the same suite.
+GitHub Actions: the same suite runs automatically after every successful staging deploy, and you can also start it by hand from **Actions → Staging smoke tests → Run workflow**. A failure emails the repo owner.

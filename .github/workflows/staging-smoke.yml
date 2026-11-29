@@ -1,10 +1,15 @@
 name: Staging smoke tests
 
-# Manual only. Runs the browser smoke tests in web-app/e2e against the STAGING site.
+# Runs the browser smoke tests in web-app/e2e against the STAGING site:
+#   - automatically each time Vercel finishes a successful deploy of the staging site
+#     (the "Production - rep-staging-vercel" environment = the staging branch), and
+#   - manually from the Actions tab.
 # It signs up one throwaway account on staging per run. It never targets production
 # (the Playwright config refuses repsomething.com) and never touches the backend code.
+# A failure emails the repo owner via GitHub's normal Actions notifications.
 
 on:
+  deployment_status: {}
   workflow_dispatch:
     inputs:
       staging_url:
@@ -15,8 +20,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: staging-smoke
+  cancel-in-progress: true
+
 jobs:
   smoke:
+    # Manual runs always go. Deploy events only count when it is a SUCCESSFUL deploy of the
+    # staging site's production environment (not previews, not the main "rep" project).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       startsWith(github.event.deployment.environment, 'Production') &&
+       contains(github.event.deployment.environment, 'rep-staging-vercel'))
     runs-on: ubuntu-latest
     defaults:
       run:

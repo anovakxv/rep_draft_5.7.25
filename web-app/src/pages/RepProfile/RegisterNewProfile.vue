@@ -115,7 +115,7 @@
               <svg v-if="isLoading" class="animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.3" stroke-width="3" /><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg>
               {{ isLoading ? 'Creating your account…' : 'Create account' }}
             </button>
-            <p class="text-[13px] leading-[18px] text-[#667085] text-center">Next, you'll set up your profile.</p>
+            <p class="text-[13px] leading-[18px] text-[#667085] text-center">Next, you'll review and accept our Terms of Use.</p>
           </div>
         </form>
       </div>

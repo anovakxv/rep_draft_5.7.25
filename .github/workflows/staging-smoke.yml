@@ -1,0 +1,42 @@
+name: Staging smoke tests
+
+# Manual only. Runs the browser smoke tests in web-app/e2e against the STAGING site.
+# It signs up one throwaway account on staging per run. It never targets production
+# (the Playwright config refuses repsomething.com) and never touches the backend code.
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_url:
+        description: "Staging web URL"
+        required: false
+        default: "https://rep-staging-vercel.vercel.app"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-app/e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run smoke tests
+        env:
+          STAGING_URL: ${{ inputs.staging_url }}
+        run: npm test
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: web-app/e2e/test-results

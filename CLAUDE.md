@@ -35,6 +35,16 @@
 
 ---
 
+## Claude Agent Workflow (web app only)
+
+Agents live in `.claude/agents/`; run the whole flow with `/ship-web`.
+- `web-builder` (builds UI in `web-app/`), `web-reviewer` (read-only diff review), `web-tester` (type-check ratchet + build + Playwright smoke tests against **staging**).
+- **Agents can never touch the backend.** `.claude/hooks/guard-paths.mjs` denies subagent edits outside `web-app/` (and to `package.json`, `vercel.json`, `.github/`, `.claude/`, `CLAUDE.md`), and denies git commit/push, `flask`/`alembic`, `npm install` and anything pointing at the prod backend. In the main session it asks Adam before any protected path is edited.
+- Agents never commit, push, merge or deploy. Adam approves each of: commit/push, staging fast-forward, promotion to prod.
+- CI: `.github/workflows/web-ci.yml` (build + type-check ratchet; known errors in `web-app/tsc-baseline.txt`, shrink with `node scripts/tsc-baseline-check.mjs --update`). `staging-smoke.yml` is a manual run of `web-app/e2e` (staging only; creates one throwaway account).
+
+---
+
 ## Architecture
 
 | Layer | Stack |

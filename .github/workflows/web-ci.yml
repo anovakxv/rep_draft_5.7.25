@@ -1,0 +1,48 @@
+name: Web app checks
+
+# Runs on every push/PR that touches the web app. It never deploys anything and never
+# touches the backend: it only builds the Vue app and checks types.
+#
+#  - Type check is a ratchet: web-app/tsc-baseline.txt lists the long-standing errors,
+#    and the check fails only on NEW ones. After fixing old errors, shrink the baseline with:
+#      cd web-app && node scripts/tsc-baseline-check.mjs --update
+#  - Build is the same `npm run build` Vercel runs, so a broken build is caught before deploy.
+
+on:
+  push:
+    branches: [master, Adam_July2025, staging]
+    paths:
+      - "web-app/**"
+      - ".github/workflows/web-ci.yml"
+  pull_request:
+    paths:
+      - "web-app/**"
+      - ".github/workflows/web-ci.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-typecheck:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web-app/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Type check (no new errors)
+        run: node scripts/tsc-baseline-check.mjs
+      - name: Build
+        run: npm run build

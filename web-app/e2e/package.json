@@ -1,0 +1,14 @@
+{
+  "name": "rep-web-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Browser smoke tests for the Rep web app. Runs against STAGING only. Separate from the app's own package.json on purpose.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "install-browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}

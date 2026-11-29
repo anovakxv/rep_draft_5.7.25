@@ -1,0 +1,13 @@
+src/components/RemoveMembersSheet.ts: TS2339
+src/main.ts: TS2307
+src/pages/MainPages/Edit_Portal.vue: TS2339
+src/pages/Messaging/Chat_Group.vue: TS2339
+src/pages/Messaging/Chat_Individual.vue: TS2339
+src/pages/Messaging/Menu_Invites.vue: TS1117
+src/pages/Messaging/Menu_Invites.vue: TS1119
+src/pages/Messaging/Menu_Invites.vue: TS2339
+src/pages/Messaging/Menu_Invites.vue: TS2551
+src/pages/RepProfile/Payments.vue: TS2322
+src/pages/utils/useSocketManager.ts: TS2341
+src/pages/utils/useSocketManager.ts: TS2769
+src/router.ts: TS2322

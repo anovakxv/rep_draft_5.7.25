@@ -113,51 +113,56 @@
       </div>
 
       <template v-else>
-      <!-- Coach: load older + welcome + starters -->
-      <template v-if="!isSetup">
-        <button
-          v-if="coach.hasMore.value"
-          type="button"
-          class="self-center text-xs text-gray-500 hover:text-gray-800 py-1"
-          :disabled="coach.loadingHistory.value"
-          @click="coach.loadOlder()"
-        >{{ coach.loadingHistory.value ? 'Loading…' : 'Load earlier messages' }}</button>
-        <div v-if="!coach.hasMore.value" class="flex items-end gap-2 max-w-[85%]">
-          <img :src="RepCoachAvatar" alt="" class="w-6 h-6 rounded-full shrink-0" />
-          <div class="bg-gray-100 rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-[15px] leading-snug">
-            Hi! I'm Rep Coach. Tell me what you want to make progress on, and I'll find Purposes, people and Goal Teams on Rep that can help.
-          </div>
-        </div>
-        <div v-if="!thread.length && !coach.loadingHistory.value" class="flex flex-wrap gap-2 pl-8">
-          <button
-            v-for="s in starters"
-            :key="s"
-            type="button"
-            class="px-3.5 py-2 min-h-[2.25rem] rounded-full border border-gray-300 text-sm font-medium leading-tight text-gray-800 text-left hover:bg-gray-50 disabled:opacity-50"
-            :disabled="isSending"
-            @click="coach.send(s)"
-          >
-            {{ s }}
-          </button>
-        </div>
-      </template>
-
       <!-- Setup: loading the interview -->
-      <div v-else-if="!thread.length" class="flex items-center gap-2 text-sm text-gray-500 py-6 justify-center">
+      <div v-if="isSetup && !thread.length" class="flex items-center gap-2 text-sm text-gray-500 py-6 justify-center">
         <span class="animate-spin h-4 w-4 border-2 border-gray-300 border-t-transparent rounded-full"></span>
         Getting your profile setup ready…
       </div>
 
-      <template v-for="(m, i) in thread" :key="m.id ?? m.localId ?? `local-${i}`">
+      <template v-for="(m, i) in rows" :key="m.id ?? m.localId ?? `local-${i}`">
+        <!-- Section divider (finished profile setup shown above the Coach conversation) -->
+        <div v-if="m.rowType === 'divider'" class="flex items-center gap-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+          <span class="flex-1 h-px bg-gray-200"></span>{{ m.label }}<span class="flex-1 h-px bg-gray-200"></span>
+        </div>
+
+        <!-- Coach: load older + welcome + starters -->
+        <template v-else-if="m.rowType === 'intro'">
+          <button
+            v-if="coach.hasMore.value"
+            type="button"
+            class="self-center text-xs text-gray-500 hover:text-gray-800 py-1"
+            :disabled="coach.loadingHistory.value"
+            @click="coach.loadOlder()"
+          >{{ coach.loadingHistory.value ? 'Loading…' : 'Load earlier messages' }}</button>
+          <div v-if="!coach.hasMore.value" class="flex items-end gap-2 max-w-[85%]">
+            <img :src="RepCoachAvatar" alt="" class="w-6 h-6 rounded-full shrink-0" />
+            <div class="bg-gray-100 rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-[15px] leading-snug">
+              Hi! I'm Rep Coach. Tell me what you want to make progress on, and I'll find Purposes, people and Goal Teams on Rep that can help.
+            </div>
+          </div>
+          <div v-if="!coach.messages.value.length && !coach.loadingHistory.value" class="flex flex-wrap gap-2 pl-8">
+            <button
+              v-for="s in starters"
+              :key="s"
+              type="button"
+              class="px-3.5 py-2 min-h-[2.25rem] rounded-full border border-gray-300 text-sm font-medium leading-tight text-gray-800 text-left hover:bg-gray-50 disabled:opacity-50"
+              :disabled="isSending"
+              @click="coach.send(s)"
+            >
+              {{ s }}
+            </button>
+          </div>
+        </template>
+
         <!-- Write-section review card -->
-        <div v-if="m.kind === 'write_draft'" class="group relative flex items-start gap-2 max-w-full">
+        <div v-else-if="m.kind === 'write_draft'" class="group relative flex items-start gap-2 max-w-full">
           <img :src="RepCoachAvatar" alt="" class="w-6 h-6 rounded-full shrink-0 mt-1" />
           <div class="flex-1 min-w-0">
             <WriteDraftCard
               :message-id="m.id ?? 0"
               :payload="m.payload"
               :save-entries="(entries) => onboarding.saveDraft(m, entries)"
-              :show-continue="true"
+              :show-continue="isSetup"
               @discard="onboarding.discardDraft(m)"
               @continue="onboarding.setView('coach')"
             />
@@ -377,6 +382,17 @@ const ready = ref(false);
 const isSetup = computed(() => onboarding.view.value === 'onboarding');
 const setupDone = computed(() => onboarding.status.value === 'complete');
 const thread = computed<CoachMessage[]>(() => (isSetup.value ? onboarding.messages.value : coach.messages.value));
+// What the chat lists. The Coach view starts with the finished profile-setup conversation
+// (its own saved thread), so the member's whole history with Rep Coach stays in one place.
+type Row = CoachMessage & { rowType?: 'divider' | 'intro'; label?: string };
+const marker = (localId: number, rowType: Row['rowType'], label = ''): Row => ({ role: 'assistant', text: '', localId, rowType, label });
+const setupHistory = computed(() => (setupDone.value ? onboarding.messages.value : []));
+const rows = computed<Row[]>(() => {
+  if (isSetup.value) return thread.value;
+  const coachPart: Row[] = [marker(-3, 'intro'), ...coach.messages.value];
+  if (!setupHistory.value.length) return coachPart;
+  return [marker(-1, 'divider', 'Profile setup'), ...setupHistory.value, marker(-2, 'divider', 'Rep Coach'), ...coachPart];
+});
 const isSending = computed(() => (isSetup.value ? onboarding.sending.value : coach.sending.value));
 const canSend = computed(() => draft.value.trim().length > 0 && !isSending.value);
 
@@ -451,7 +467,8 @@ async function submit() {
 async function removeMessage(m: CoachMessage) {
   confirmId.value = null;
   try {
-    if (isSetup.value) {
+    // Setup messages can also show in the Coach view (above the Coach conversation)
+    if (isSetup.value || onboarding.messages.value.includes(m)) {
       if (m.id) await onboarding.deleteMessage(m.id);
       else onboarding.messages.value = onboarding.messages.value.filter((x) => x !== m);
     } else {
@@ -516,15 +533,20 @@ async function ensureSetup() {
 
 watch(isSetup, (setup) => {
   if (setup) ensureSetup();
-  else coach.loadHistory().then(scrollToBottom);
+  else loadCoachView();
 });
-watch(() => [thread.value.length, isSending.value], scrollToBottom);
+watch(() => [rows.value.length, isSending.value], scrollToBottom);
+
+// Coach view: its own history plus the finished profile-setup conversation shown above it
+async function loadCoachView() {
+  await Promise.all([coach.loadHistory(), onboarding.load()]);
+  scrollToBottom();
+}
 
 onMounted(async () => {
   await coach.checkStatus();
   ready.value = true;
   if (isSetup.value) await ensureSetup();
-  else await coach.loadHistory();
-  scrollToBottom();
+  else await loadCoachView();
 });
 </script>

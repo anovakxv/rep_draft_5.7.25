@@ -20,12 +20,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: staging-smoke
-  cancel-in-progress: true
-
 jobs:
   smoke:
+    # Job-level (not workflow-level) on purpose: Vercel sends several deployment_status events per
+    # deploy, and a workflow-level group lets the skipped ones cancel the real run.
+    concurrency:
+      group: staging-smoke
+      cancel-in-progress: true
     # Manual runs always go. Deploy events only count when it is a SUCCESSFUL deploy of the
     # staging site's production environment (not previews, not the main "rep" project).
     if: >-

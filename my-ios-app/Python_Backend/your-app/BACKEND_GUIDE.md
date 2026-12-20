@@ -143,7 +143,7 @@ GitHub runs the same gate (`.github/workflows/backend-ci.yml`) on every backend 
 
 ## 10. Known gaps (backlog, ordered by risk)
 
-1. **`requirements.txt` is unpinned.** Every fresh Render build installs the newest version of every library, so an unrelated deploy can pull in a breaking release. Real example (Dec 2026): SQLAlchemy 2.1 switched plain `postgresql://` URLs to the psycopg v3 driver, which isn't installed; any fresh build would have failed every DB query. `config.normalize_db_url` now pins `postgresql+psycopg2://`. The weekly CI run catches this early; pinning (`pip freeze` from a known-good build into a constraints file) removes it. Needs Adam's go-ahead since it changes what prod installs.
+1. **Library upgrades are manual (resolved Dec 2026).** `requirements.txt` pins every package, direct and transitive, to exactly what prod ran on 2026-12-20. Before that it was unpinned, and SQLAlchemy 2.1 switched plain `postgresql://` URLs to the psycopg v3 driver (not installed); `config.normalize_db_url` now pins `postgresql+psycopg2://` as well. To upgrade a library: change its pin, run the gate, ship through staging. The weekly CI job "Newest library versions (advisory)" shows whether the latest releases would pass, without blocking anything.
 2. **No pre-deploy migration on staging.** Adding `flask db upgrade` as the staging service's Render pre-deploy command makes staging migrate itself on every deploy, so every migration is exercised on real data before prod. Adam sets it in the Render dashboard.
 3. Rate-limit storage is in-memory (resets on deploy; per-process). A Redis store would make limits durable.
 4. `migrations/env.py` uses the deprecated `get_engine()`; `datetime.utcnow()` is deprecated in Python 3.12+. Harmless today.

@@ -54,7 +54,7 @@ Agents live in `.claude/agents/`; run the flows with `/ship-web` and `/ship-back
 - `backend-reviewer` and `migration-reviewer`: read-only second opinions on backend diffs and migrations. Backend code itself is written by the main session, never by a subagent.
 - **Subagents can never edit the backend.** `.claude/hooks/guard-paths.mjs` denies subagent edits outside `web-app/` (and to `package.json`, `vercel.json`, `.github/`, `.claude/`, `CLAUDE.md`), and denies git commit/push, `flask`/`alembic`, `npm install` and anything pointing at the prod backend. In the main session it asks Adam before any protected path is edited.
 - Agents never commit, push, merge or deploy. Adam approves each of: commit/push, staging fast-forward, promotion to prod.
-- Backend CI: `.github/workflows/backend-ci.yml` runs the same backend gate on Python 3.11 + Postgres 16 on every backend push, plus weekly (requirements are unpinned, so this catches breaking library releases).
+- Backend CI: `.github/workflows/backend-ci.yml` runs the same backend gate on Python 3.11 + Postgres 16 on every backend push. `requirements.txt` is fully pinned to prod's versions; a weekly advisory job tests the newest library releases so upgrades are a deliberate choice.
 - CI: `.github/workflows/web-ci.yml` (build + type-check ratchet; known errors in `web-app/tsc-baseline.txt`, shrink with `node scripts/tsc-baseline-check.mjs --update`). `staging-smoke.yml` runs `web-app/e2e` automatically after each successful staging deploy (and manually from the Actions tab). Staging only; creates one throwaway account per run.
 
 ---

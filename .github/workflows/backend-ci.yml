@@ -9,8 +9,10 @@ name: Backend checks
 #      and no API route has disappeared (shipped iOS/Android builds depend on them).
 # Runs on Python 3.11 to match runtime.txt. It never connects to Render or any real database.
 #
-# The weekly run matters because requirements.txt is unpinned: Render installs the newest
-# versions on every deploy, so this catches a breaking library release before a deploy does.
+# requirements.txt pins every package to prod's versions, so deploys never upgrade a library
+# by surprise. The weekly "latest-deps" job is advisory: it installs the NEWEST release of each
+# direct dependency, prints what would change, and runs the tests, so an upgrade can be planned.
+# It never fails the workflow.
 
 on:
   push:
@@ -68,6 +70,43 @@ jobs:
       - name: Backend map and route contract are current
         run: python scripts/gen_backend_map.py --check
       - name: Tests on Postgres
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: python -m pytest -q -p no:cacheprovider tests
+
+  latest-deps:
+    name: Newest library versions (advisory)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: my-ios-app/Python_Backend/your-app
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install newest releases of the direct dependencies
+        run: |
+          sed -n '/Direct dependencies/,/Transitive dependencies/p' requirements.txt \
+            | grep -E '^[A-Za-z]' | sed -E 's/[=<>!~].*//' > /tmp/direct-unpinned.txt
+          pip install -r /tmp/direct-unpinned.txt -r requirements-dev.txt
+      - name: What an upgrade would change
+        run: |
+          pip freeze | sort -f > /tmp/latest.txt
+          grep -E '^[A-Za-z]' requirements.txt | sort -f > /tmp/pinned.txt
+          diff /tmp/pinned.txt /tmp/latest.txt || true
+      - name: Tests on newest versions
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: python -m pytest -q -p no:cacheprovider tests

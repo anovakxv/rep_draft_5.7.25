@@ -21,7 +21,7 @@ All paths below are relative to `my-ios-app/Python_Backend/your-app/` unless sta
 
 **Clients:** the web app (deploys in minutes), the iOS app and the Android app. Shipped mobile builds keep calling the API for months, so **the API must stay backward compatible** (section 4).
 
-Python: production runs **3.11** (`runtime.txt`). CI tests on 3.11. The local venv may be newer; that's fine for tests, but don't use 3.12+ only syntax.
+Python: production runs **3.12.9** (confirmed with `python --version` on the prod Render shell, 2026-12-20). `.python-version` pins it for Render; Render ignores `runtime.txt` (a Heroku convention, kept in sync only to avoid confusion), which is how prod had quietly drifted from the 3.11 that file claimed. CI tests on 3.12.9. The local venv may be newer; that's fine for tests, but don't use 3.13+ only syntax.
 
 ## 2. Code layout and conventions
 

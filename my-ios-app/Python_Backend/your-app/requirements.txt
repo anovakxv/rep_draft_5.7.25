@@ -1,5 +1,5 @@
 # Exact versions production runs, from `pip freeze` on the prod Render shell (2026-12-20,
-# Python 3.11). Pinned so a deploy never silently upgrades a library (SQLAlchemy 2.1 once
+# Python 3.12.9). Pinned so a deploy never silently upgrades a library (SQLAlchemy 2.1 once
 # changed the default Postgres driver under us). To upgrade something: change its version
 # here, run scripts/backend_check.py, and ship through staging like any backend change.
 

@@ -54,7 +54,13 @@ def pytest_configure(config):
     from sqlalchemy import create_engine, text
     from sqlalchemy.engine import make_url
 
-    base = make_url(TEST_DB)
+    # Same driver pinning as config.normalize_db_url. (Importing config here would freeze its
+    # DATABASE_URL before the test database exists, so it's inlined.)
+    raw = TEST_DB
+    for prefix in ("postgres://", "postgresql://"):
+        if raw.startswith(prefix):
+            raw = "postgresql+psycopg2://" + raw[len(prefix):]
+    base = make_url(raw)
     name = f"rep_test_{uuid.uuid4().hex[:10]}"
     admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with admin.connect() as c:

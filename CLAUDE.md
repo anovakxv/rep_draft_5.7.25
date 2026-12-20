@@ -43,7 +43,7 @@ Full guide: `my-ios-app/Python_Backend/your-app/BACKEND_GUIDE.md`. Generated inv
 3. **Migrations:** generate against Postgres (not SQLite), set `down_revision` to the current head, `server_default` on new NOT NULL columns, a real `downgrade()`, never edit a committed migration.
 4. **Run the gate** from `my-ios-app/Python_Backend/your-app`: `venv/Scripts/python.exe scripts/backend_check.py`. Throwaway local Postgres; must print `BACKEND GATE: PASS`.
 5. **Independent review:** for L2/L3, run the `migration-reviewer` agent on the diff; for anything non-trivial, `backend-reviewer`.
-6. **Staging first:** with Adam's OK, `git push origin HEAD:staging`. Adam runs `flask db upgrade` on the staging Render shell if there's a migration. Verify.
+6. **Staging first:** with Adam's OK, `git push origin HEAD:staging`. Staging's Render Pre-Deploy Command runs `flask db upgrade` automatically (prod has none, on purpose). Verify the staging deploy succeeded and the feature works.
 7. **Prod:** only after Adam approves: `git push origin Adam_July2025`, then Adam runs the prod migration. Tell him the exact commands and the new head revision. Update "Current prod head" here once he confirms.
 Run `/ship-backend` to walk through this.
 

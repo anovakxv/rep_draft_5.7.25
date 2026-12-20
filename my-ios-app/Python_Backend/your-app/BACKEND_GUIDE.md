@@ -116,13 +116,7 @@ GitHub runs the same gate (`.github/workflows/backend-ci.yml`) on every backend 
    ```bash
    git push origin HEAD:staging
    ```
-   (Works while staging has nothing that `Adam_July2025` lacks, which is the normal state.) Render deploys the staging API. If there's a migration, Adam runs on the **staging** Render shell:
-   ```bash
-   flask db current    # old head
-   flask db upgrade
-   flask db current    # new head
-   ```
-   Then check: `curl https://rep-staging-backend.onrender.com/ping`, the staging smoke tests (they run automatically after the staging web deploy, and the web app on staging talks to the staging API), and the feature by hand.
+   (Works while staging has nothing that `Adam_July2025` lacks, which is the normal state.) Render deploys the staging API, and its **Pre-Deploy Command `flask db upgrade`** applies any new migration first (set 2026-12-20, staging only). A failing migration stops the staging deploy and the old version keeps running, so check the staging deploy succeeded. Then check: `curl https://rep-staging-backend.onrender.com/ping`, the staging smoke tests (they run automatically after the staging web deploy, and the web app on staging talks to the staging API), and the feature by hand.
 3. **Prod:** after Adam approves, push to the prod branch:
    ```bash
    git push origin Adam_July2025
@@ -144,7 +138,7 @@ GitHub runs the same gate (`.github/workflows/backend-ci.yml`) on every backend 
 ## 10. Known gaps (backlog, ordered by risk)
 
 1. **Library upgrades are manual (resolved Dec 2026).** `requirements.txt` pins every package, direct and transitive, to exactly what prod ran on 2026-12-20. Before that it was unpinned, and SQLAlchemy 2.1 switched plain `postgresql://` URLs to the psycopg v3 driver (not installed); `config.normalize_db_url` now pins `postgresql+psycopg2://` as well. To upgrade a library: change its pin, run the gate, ship through staging. The weekly CI job "Newest library versions (advisory)" shows whether the latest releases would pass, without blocking anything.
-2. **No pre-deploy migration on staging.** Adding `flask db upgrade` as the staging service's Render pre-deploy command makes staging migrate itself on every deploy, so every migration is exercised on real data before prod. Adam sets it in the Render dashboard.
+2. **Staging migrates itself (resolved Dec 2026).** The staging service's Render Pre-Deploy Command is `flask db upgrade`. Production deliberately has none: Adam runs prod migrations by hand after staging succeeds.
 3. Rate-limit storage is in-memory (resets on deploy; per-process). A Redis store would make limits durable.
 4. `migrations/env.py` uses the deprecated `get_engine()`; `datetime.utcnow()` is deprecated in Python 3.12+. Harmless today.
 5. `run.py` still uses eventlet; production uses gevent via `wsgi.py`. Use `wsgi.py` semantics when in doubt.

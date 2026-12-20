@@ -7,7 +7,7 @@ name: Backend checks
 #   3. pytest on a real Postgres: every migration applies from empty, models == migrated schema,
 #      newest migration rolls back and re-applies, full chain down and up, register/login/me,
 #      and no API route has disappeared (shipped iOS/Android builds depend on them).
-# Runs on Python 3.12.9, what prod actually runs (`python --version` on the Render shell; pinned
+# Runs on Python 3.12 (prod runs 3.12.9) (`python --version` on the Render shell; pinned
 # for Render by .python-version). It never connects to Render or any real database.
 #
 # requirements.txt pins every package to prod's versions, so deploys never upgrade a library
@@ -57,7 +57,7 @@ jobs:
           fetch-depth: 0 # the migration check compares against the base branch
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12.9"
+          python-version: "3.12" # prod is 3.12.9; GitHub's runners don't offer that exact build
           cache: pip
           cache-dependency-path: |
             my-ios-app/Python_Backend/your-app/requirements.txt
@@ -96,7 +96,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12.9"
+          python-version: "3.12" # prod is 3.12.9; GitHub's runners don't offer that exact build
       - name: Install newest releases of the direct dependencies
         run: |
           sed -n '/Direct dependencies/,/Transitive dependencies/p' requirements.txt \

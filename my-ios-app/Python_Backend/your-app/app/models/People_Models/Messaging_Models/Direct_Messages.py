@@ -7,6 +7,10 @@ from datetime import datetime
 
 class DirectMessage(db.Model):
     __tablename__ = 'direct_messages'
+    # Created by migration e5f6a7b8c9d0. Declared here so autogenerate never proposes dropping it.
+    __table_args__ = (
+        db.Index('ix_direct_messages_sender_recipient', 'sender_id', 'recipient_id'),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     sender_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete="CASCADE"), nullable=False, index=True)

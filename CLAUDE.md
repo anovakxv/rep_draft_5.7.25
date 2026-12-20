@@ -26,7 +26,7 @@
 
 ## ⚠️ Critical Rules
 
-- **Backend is LIVE production.** Auto-deploys to Render on push to `Adam_July2025`. Always confirm backend changes with Adam before touching `Python_Backend/`.
+- **Backend is LIVE production.** Auto-deploys to Render on push to `Adam_July2025`. Claude may build backend and migration changes when Adam asks for a feature, following the Backend Work Protocol below. **Every push that deploys backend code to `Adam_July2025` needs Adam's explicit approval**, after the gate and staging.
 - **Never modify `RepApp.swift` or `MainScreen.swift`** without explicit instruction — these are app entry point and tab navigation.
 - **DB migrations:** After pushing backend model changes, `flask db upgrade` must be run manually on the Render shell. See `DB_MIGRATION_WORKFLOW.md`. Current prod head: `a7b8c9d0e1f2`.
 - **Never deploy on Friday evenings** — no weekend monitoring coverage.
@@ -35,12 +35,26 @@
 
 ---
 
-## Claude Agent Workflow (web app only)
+## Backend Work Protocol (read before any backend or DB change)
 
-Agents live in `.claude/agents/`; run the whole flow with `/ship-web`.
+Full guide: `my-ios-app/Python_Backend/your-app/BACKEND_GUIDE.md`. Generated inventory of all routes, tables and the migration chain: `BACKEND_MAP.md` (same folder; regenerate with `python scripts/gen_backend_map.py`).
+1. **Classify the change** (guide §5): L1 code-only, L2 additive migration, L3 destructive/breaking. L3 needs Adam's decision before any code.
+2. **Keep the API backward compatible** (guide §4): never remove/rename routes or response fields; new request fields optional. Shipped iOS/Android builds depend on it.
+3. **Migrations:** generate against Postgres (not SQLite), set `down_revision` to the current head, `server_default` on new NOT NULL columns, a real `downgrade()`, never edit a committed migration.
+4. **Run the gate** from `my-ios-app/Python_Backend/your-app`: `venv/Scripts/python.exe scripts/backend_check.py`. Throwaway local Postgres; must print `BACKEND GATE: PASS`.
+5. **Independent review:** for L2/L3, run the `migration-reviewer` agent on the diff; for anything non-trivial, `backend-reviewer`.
+6. **Staging first:** with Adam's OK, `git push origin HEAD:staging`. Adam runs `flask db upgrade` on the staging Render shell if there's a migration. Verify.
+7. **Prod:** only after Adam approves: `git push origin Adam_July2025`, then Adam runs the prod migration. Tell him the exact commands and the new head revision. Update "Current prod head" here once he confirms.
+Run `/ship-backend` to walk through this.
+
+## Claude Agent Workflow
+
+Agents live in `.claude/agents/`; run the flows with `/ship-web` and `/ship-backend`.
 - `web-builder` (builds UI in `web-app/`), `web-reviewer` (read-only diff review), `web-tester` (type-check ratchet + build + Playwright smoke tests against **staging**).
-- **Agents can never touch the backend.** `.claude/hooks/guard-paths.mjs` denies subagent edits outside `web-app/` (and to `package.json`, `vercel.json`, `.github/`, `.claude/`, `CLAUDE.md`), and denies git commit/push, `flask`/`alembic`, `npm install` and anything pointing at the prod backend. In the main session it asks Adam before any protected path is edited.
+- `backend-reviewer` and `migration-reviewer`: read-only second opinions on backend diffs and migrations. Backend code itself is written by the main session, never by a subagent.
+- **Subagents can never edit the backend.** `.claude/hooks/guard-paths.mjs` denies subagent edits outside `web-app/` (and to `package.json`, `vercel.json`, `.github/`, `.claude/`, `CLAUDE.md`), and denies git commit/push, `flask`/`alembic`, `npm install` and anything pointing at the prod backend. In the main session it asks Adam before any protected path is edited.
 - Agents never commit, push, merge or deploy. Adam approves each of: commit/push, staging fast-forward, promotion to prod.
+- Backend CI: `.github/workflows/backend-ci.yml` runs the same backend gate on Python 3.11 + Postgres 16 on every backend push, plus weekly (requirements are unpinned, so this catches breaking library releases).
 - CI: `.github/workflows/web-ci.yml` (build + type-check ratchet; known errors in `web-app/tsc-baseline.txt`, shrink with `node scripts/tsc-baseline-check.mjs --update`). `staging-smoke.yml` runs `web-app/e2e` automatically after each successful staging deploy (and manually from the Actions tab). Staging only; creates one throwaway account per run.
 
 ---
@@ -165,7 +179,7 @@ my-ios-app/                    ← repo root
 - **Must run from:** `my-ios-app/Python_Backend/your-app/` — wrong directory breaks everything.
 - **New NOT NULL columns** must have `server_default='value'` in the migration file, not just Python `default=`. Without it, migration fails on existing rows.
 - **Eventlet warnings on Render shell are harmless** — ignore `RuntimeError: Working outside of application context`. Focus on `INFO [alembic]` lines and the final revision ID.
-- **Rollback:** `flask db downgrade -1` (then `flask db current`).
+- **Rollback:** `flask db downgrade` with **no argument** rolls back one migration (then `flask db current`). `flask db downgrade -1` fails on current Flask-Migrate.
 - **Staging first:** always test migrations on staging before prod. Staging shell: Render dashboard → staging service → Shell tab.
 - **Current prod head:** `a7b8c9d0e1f2`
 

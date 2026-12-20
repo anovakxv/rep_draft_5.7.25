@@ -1,8 +1,14 @@
 # Rep Database Migration Workflow
 
 **Purpose**: Safe, reliable database migrations for production
-**Last Updated**: February 4, 2026
+**Last Updated**: December 20, 2026
 **Status**: ✅ Production-tested and battle-hardened
+
+> **Updated Dec 2026 (read first):**
+> - **Rollback is `flask db downgrade` with no argument** (rolls back exactly one migration). `flask db downgrade -1` fails on current Flask-Migrate with "No such option: -1". All commands below were corrected.
+> - **Generate migrations against Postgres, not the local SQLite `test.db`** (SQLite autogenerate gives wrong types and spurious diffs), then run the gate: `python scripts/backend_check.py`. It applies every migration to a throwaway Postgres, proves the models match, and tests rollback. GitHub runs the same checks (`backend-ci.yml`).
+> - **Staging first:** push the commit to `staging`, run the upgrade on the staging Render shell, verify, then push to `Adam_July2025` and run it on prod.
+> - Full current process: [BACKEND_GUIDE.md](BACKEND_GUIDE.md) sections 6 to 9. Production uses gevent (not eventlet); the shell warnings are still harmless.
 
 ---
 
@@ -27,7 +33,7 @@ flask db upgrade  # Apply migration (watch for errors!)
 flask db current  # Verify matches local
 
 # TEST IMMEDIATELY: iOS app → Messages + Writes
-# IF ISSUES: flask db downgrade -1
+# IF ISSUES: flask db downgrade
 ```
 
 ---
@@ -154,7 +160,7 @@ flask run
 # - Verify old functionality still works
 ```
 
-**If errors occur:** Fix models/routes, then `flask db downgrade -1` and repeat from Step 3.
+**If errors occur:** Fix models/routes, then `flask db downgrade` and repeat from Step 3.
 
 ---
 
@@ -318,7 +324,7 @@ Production: xyz789old123 (head)
 4. View messages → Should load
 5. View profile → Should work
 
-**If ANY fail → Roll back immediately:** `flask db downgrade -1`
+**If ANY fail → Roll back immediately:** `flask db downgrade`
 
 **Test Web App (Secondary):**
 1. Create Write with formatting
@@ -340,7 +346,7 @@ Production: xyz789old123 (head)
 - API response times
 
 **Be ready to:**
-- Roll back: `flask db downgrade -1`
+- Roll back: `flask db downgrade`
 - Restore backup (if created)
 - Hot-fix critical bugs
 
@@ -352,7 +358,7 @@ Production: xyz789old123 (head)
 
 ```bash
 # In Render shell
-flask db downgrade -1
+flask db downgrade
 flask db current  # Should show old version
 # Render auto-restarts app
 ```
@@ -363,7 +369,7 @@ flask db current  # Should show old version
 
 ```bash
 # In Render shell
-flask db downgrade -1
+flask db downgrade
 flask db current  # Verify rollback
 
 # Or downgrade to specific version
@@ -380,7 +386,7 @@ git revert abc123
 git push origin Adam_July2025
 
 # Wait for Render redeploy, then in Render shell:
-flask db downgrade -1
+flask db downgrade
 flask db current  # Verify old version
 ```
 
@@ -491,7 +497,7 @@ SELECT * FROM alembic_version;  # Check version
 - [x] Monitor for 1 hour, then 24 hours
 
 ### If Issues Occur
-- [ ] Roll back: `flask db downgrade -1`
+- [ ] Roll back: `flask db downgrade`
 - [ ] Or restore from backup (if created)
 - [ ] Review migration file for issues
 - [ ] Fix locally and repeat process

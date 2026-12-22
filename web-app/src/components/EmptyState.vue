@@ -17,7 +17,7 @@
     <button
       v-if="actionText"
       @click="emit('action')"
-      class="px-6 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition"
+      class="px-6 py-2 bg-[#8cc65d] text-white font-semibold rounded-lg hover:opacity-90 transition"
     >
       {{ actionText }}
     </button>

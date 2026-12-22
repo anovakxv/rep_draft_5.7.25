@@ -1024,6 +1024,7 @@ const ImageTabView = defineComponent({
 
     // Desktop: ← → flip slides (not while typing in a field)
     const onKeydown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return; // a fullscreen viewer on top already used this key
       if (window.innerWidth < BREAKPOINTS.DESKTOP) return;
       if ((e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable]')) return;
       if (e.key === 'ArrowRight') nextImage();
@@ -1356,6 +1357,17 @@ const PortalStorySection = defineComponent({
     const fullscreenNext = () => {
       if (fullscreenIndex.value < fullscreenImages.value.length - 1) fullscreenIndex.value++;
     };
+
+    // Keyboard while the gallery viewer is open: ← → flip, Esc closes. Capture phase, so it runs
+    // before the slideshow's own ← → handler, which skips keys marked handled here.
+    const onFullscreenKeydown = (e: KeyboardEvent) => {
+      if (!showFullscreen.value || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); fullscreenNext(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); fullscreenPrev(); }
+      else if (e.key === 'Escape') { e.preventDefault(); closeFullscreen(); }
+    };
+    onMounted(() => window.addEventListener('keydown', onFullscreenKeydown, true));
+    onBeforeUnmount(() => window.removeEventListener('keydown', onFullscreenKeydown, true));
 
     // Helper function to linkify a single line of text (matching iOS NSDataDetector behavior)
     const linkifyLine = (line: string) => {
@@ -2143,9 +2155,19 @@ const FullscreenImageViewer = defineComponent({
       }
     };
 
+    // Keyboard: ← → flip slides, Esc closes.
+    // Capture phase + preventDefault so the slideshow underneath doesn't flip too.
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.altKey || e.metaKey || e.ctrlKey) return; // keep Alt+arrow = browser back/forward
+      if (e.key === 'ArrowRight') { e.preventDefault(); nextImage(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); prevImage(); }
+      else if (e.key === 'Escape') { e.preventDefault(); handleClose(); } // if browser fullscreen was refused
+    };
+
     // Enter fullscreen when component mounts
     onMounted(() => {
       enterFullscreen();
+      window.addEventListener('keydown', handleKeydown, true);
 
       // Listen for fullscreen changes
       document.addEventListener('fullscreenchange', handleFullscreenChange);
@@ -2157,6 +2179,7 @@ const FullscreenImageViewer = defineComponent({
     // Clean up fullscreen on unmount
     onBeforeUnmount(() => {
       exitFullscreen();
+      window.removeEventListener('keydown', handleKeydown, true);
 
       // Remove fullscreen change listeners
       document.removeEventListener('fullscreenchange', handleFullscreenChange);

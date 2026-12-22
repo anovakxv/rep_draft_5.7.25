@@ -53,37 +53,34 @@ def on_connect(auth=None):
     Validates JWT and automatically joins the user's personal room (user_<id>).
     Supports both iOS (query param) and web (auth object/header).
     """
-    print(f"[Socket] connect attempt from {request.sid}")
-    print(f"[Socket] request.args: {request.args}")
-    print(f"[Socket] Authorization header: {request.headers.get('Authorization', 'NONE')}")
-    print(f"[Socket] auth parameter: {auth}")
+    # Never print tokens, the Authorization header, request.args or the auth object: Render
+    # keeps stdout as logs, and a JWT there is a usable 7-day login for that member.
+    # tests/test_socket_logging.py enforces this.
 
     # Try to extract token from auth parameter first (web), then fallback to query param (iOS) or header
     token = None
     if auth and isinstance(auth, dict) and 'token' in auth:
         token = auth['token']
-        print(f"[Socket] token from auth parameter: {token[:20]}...")
+        source = "auth"
     else:
         token = _get_socket_token()
-        print(f"[Socket] token from _get_socket_token(): {token[:20] if token else 'NONE'}...")
+        source = "query/header" if token else "none"
 
     payload = _decode_jwt(token) if token else None
-    print(f"[Socket] JWT payload: {payload}")
 
     if not token or not payload:
-        print(f"[Socket] REJECTING - no token or invalid JWT")
+        print(f"[Socket] REJECTED sid={request.sid} token_source={source} reason={'no token' if not token else 'invalid or expired JWT'}")
         return False  # reject connection
 
     uid = payload.get("sub") or payload.get("user_id")
-    print(f"[Socket] user_id from payload: {uid}")
 
     if not uid:
-        print(f"[Socket] REJECTING - no user_id in payload")
+        print(f"[Socket] REJECTED sid={request.sid} token_source={source} reason=no user_id in JWT")
         return False
 
     room = f"user_{uid}"
     join_room(room)
-    print(f"[Socket] ACCEPTED - user {uid} joined {room}")
+    print(f"[Socket] ACCEPTED sid={request.sid} user {uid} joined {room} (token_source={source})")
     # Acknowledge to the connecting socket only (helps client-side debugging)
     emit("joined_user_room", {"room": room}, room=request.sid)
 

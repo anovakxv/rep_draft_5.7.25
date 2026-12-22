@@ -70,10 +70,10 @@ def api_send_message():
 
     # Push notification (FCM) — best-effort
     device_token = recipient.device_token if recipient else None
-    print(f"Recipient device_token: {device_token}")
+    # Push tokens are never logged in full (Render keeps stdout as logs).
     if device_token:
         try:
-            print(f"About to send notification to device_token={device_token}")
+            print(f"About to send push notification to user_id={to_user_id} (device token ...{str(device_token)[-4:]})")
             send_notification(
                 to_user_id,  # The recipient's user ID
                 "direct_message",  # Notification type

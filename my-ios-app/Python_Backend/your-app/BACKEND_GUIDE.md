@@ -48,6 +48,7 @@ Required at boot (the app refuses to start without them): `SECRET_KEY`, `JWT_SEC
 | Payments | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
 | AI | `COACH_ENABLED`, `ANTHROPIC_API_KEY`, `COACH_MODEL`, `COACH_DAILY_LIMIT`, `ONBOARDING_DAILY_LIMIT`, `COACH_PROMPTS_FILE` |
 | Jobs / sockets | `WORKER_MODE`, `REDIS_URL` |
+| Error tracking | `SENTRY_DSN` (off when unset), `SENTRY_ENVIRONMENT` (`production`/`staging`), `SENTRY_TRACES_SAMPLE_RATE` (default 0). Set up in `app/utils/observability.py`: no request bodies, no frame variables, no cookies; member id only. `tests/test_observability.py` proves it. Web: `VITE_SENTRY_DSN` on Vercel, `web-app/src/utils/sentrySetup.ts`. |
 | Admin | `ADMIN_USER_ID` (welcome-DM sender); `ADMIN_USER_IDS` appears only in commented-out portal-approval code |
 
 A new variable must have a safe default (the feature stays off when it's missing), and Adam adds it on Render (staging first, then prod). Never commit values.

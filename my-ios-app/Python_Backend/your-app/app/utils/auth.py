@@ -4,6 +4,7 @@ import logging
 from functools import wraps
 from flask import request, jsonify, g
 from app.models.People_Models.user import User
+from app.utils.observability import set_member
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ def jwt_required(f):
             if not user:
                 return jsonify({'error': 'User not found'}), 404
             g.current_user = user
+            set_member(user.id)  # error tracking: tag errors with the member id only (no-op if off)
         except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
             return jsonify({'error': 'Invalid or expired token'}), 401
         except Exception:

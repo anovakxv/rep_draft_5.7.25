@@ -28,6 +28,7 @@ Flask-Limiter==4.1.1
 bcrypt==5.1.0
 anthropic==1.17.0
 certifi==2026.11.20
+sentry-sdk==2.78.0  # error tracking (app/utils/observability.py); off unless SENTRY_DSN is set
 
 # --- Transitive dependencies (pulled in by the above; pinned for identical builds) ---
 alembic==1.20.1

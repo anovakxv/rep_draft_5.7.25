@@ -47,6 +47,10 @@ socketio = SocketIO(
 )
 
 def create_app():
+    # Error tracking first, so errors during startup are reported too (no-op without SENTRY_DSN).
+    from app.utils.observability import init_sentry
+    init_sentry()
+
     app = Flask(__name__)
     app.config.from_object(Config)
 

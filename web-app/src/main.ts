@@ -4,6 +4,7 @@ import App from './App.vue'
 import './assets/main.css'
 import './assets/transitions.css'
 import router from './router'
+import { initErrorTracking } from './utils/errorTracking'
 
 // Import the socket bridge here:
 import './pages/utils/socket-bridge'
@@ -28,6 +29,6 @@ const updateSW = registerSW({
   }
 })
 
-createApp(App)
-  .use(router)
-  .mount('#app')
+const app = createApp(App).use(router)
+initErrorTracking(app, router) // no-op unless VITE_SENTRY_DSN is set
+app.mount('#app')

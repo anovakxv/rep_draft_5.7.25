@@ -31,7 +31,7 @@
 - **DB migrations:** After pushing backend model changes, `flask db upgrade` must be run manually on the Render shell. See `DB_MIGRATION_WORKFLOW.md`. Current prod head: `a7b8c9d0e1f2`.
 - **Never deploy on Friday evenings** — no weekend monitoring coverage.
 - **Android shares the same backend** — `my-android-app/` is a frontend only. Never modify `Python_Backend/` for Android work.
-- **S3 uploads:** always `put_object(Body=file.read())` — **never** `upload_fileobj()` (eventlet breaks boto3's ThreadPoolExecutor).
+- **S3 uploads:** always `put_object(Body=file.read())` — **never** `upload_fileobj()` (gevent monkey-patching breaks boto3's ThreadPoolExecutor).
 
 ---
 
@@ -52,7 +52,7 @@ Run `/ship-backend` to walk through this.
 Agents live in `.claude/agents/`; run the flows with `/ship-web` and `/ship-backend`.
 - `web-builder` (builds UI in `web-app/`), `web-reviewer` (read-only diff review), `web-tester` (type-check ratchet + build + Playwright smoke tests against **staging**).
 - `backend-reviewer` and `migration-reviewer`: read-only second opinions on backend diffs and migrations. Backend code itself is written by the main session, never by a subagent.
-- **Subagents can never edit the backend.** `.claude/hooks/guard-paths.mjs` denies subagent edits outside `web-app/` (and to `package.json`, `vercel.json`, `.github/`, `.claude/`, `CLAUDE.md`), and denies git commit/push, `flask`/`alembic`, `npm install` and anything pointing at the prod backend. In the main session it asks Adam before any protected path is edited.
+- **Subagents can never edit the backend.** `.claude/hooks/guard-paths.mjs` denies subagent edits outside `web-app/` (and to `package.json`, `vercel.json`, `.github/`, `.claude/`, `CLAUDE.md`), and denies git commit/push, `flask`/`alembic`, `npm install` and anything pointing at the prod backend. In the main session it asks Adam only at production moments: backend pushes to `Adam_July2025`, Friday-evening or force pushes, DB commands not aimed at a local database, and edits to committed migrations, deploy config (`Procfile`, `requirements.txt`, `runtime.txt`), iOS core files or the guard itself.
 - Agents never commit, push, merge or deploy. Adam approves each of: commit/push, staging fast-forward, promotion to prod.
 - Backend CI: `.github/workflows/backend-ci.yml` runs the same backend gate on Python 3.12 (prod runs 3.12.9, pinned for Render by `your-app/.python-version`) + Postgres 16 on every backend push. `requirements.txt` is fully pinned to prod's versions; a weekly advisory job tests the newest library releases so upgrades are a deliberate choice.
 - CI: `.github/workflows/web-ci.yml` (build + type-check ratchet; known errors in `web-app/tsc-baseline.txt`, shrink with `node scripts/tsc-baseline-check.mjs --update`). `staging-smoke.yml` runs `web-app/e2e` automatically after each successful staging deploy (and manually from the Actions tab). Staging only; creates one throwaway account per run.
@@ -65,13 +65,14 @@ Agents live in `.claude/agents/`; run the flows with `/ship-web` and `/ship-back
 |-------|-------|
 | iOS | SwiftUI + MVVM, `@StateObject` ViewModels, `URLSession`, Kingfisher (images) |
 | Web | Vue 3 + Composition API (`<script setup lang="ts">`), Tailwind CSS, Axios |
-| Backend | Flask + SQLAlchemy + Alembic, hosted on Render, gunicorn + eventlet |
+| Backend | Flask + SQLAlchemy + Alembic, hosted on Render, gunicorn + gevent (1 worker, `GeventWebSocketWorker`) |
 | DB | PostgreSQL (Render) |
 | Storage | S3 bucket `rep-app-dbbucket` (us-west-2) |
 | Auth | JWT — `@AppStorage("jwtToken")` iOS / `localStorage` web. 401/403 → clear token, redirect login |
 | Email | Resend (`RESEND_API_KEY` env var), from `contact@repsomething.com` |
 | Sockets | Flask-SocketIO, `async_mode="gevent"`, `GeventWebSocketWorker` in Procfile |
 | Payments | Stripe — checkout sessions + Stripe Connect for portal payouts |
+| Errors | Sentry, off unless `SENTRY_DSN` (Render) / `VITE_SENTRY_DSN` (Vercel) is set. Privacy is enforced and tested: no bodies, variables, cookies, headers, query strings or console logs; member id only. Never loosen it without Adam. |
 
 **Production URLs:**
 - Backend: `https://rep-june2025.onrender.com`
@@ -159,7 +160,7 @@ my-ios-app/                    ← repo root
 - **Portal "Main Section":** auto-created on portal creation — filter out (`title != "Main Section"`) in gallery views.
 - **Portal image order:** `S3Content.position` column (added migration `f6a7b8c9d0e1`). All S3Content reads must `ORDER BY position, id` — 4 read paths + `main_image_url` in `Portal.py`.
 - **Portal create:** returns early (201) before S3 uploads; images upload in background via `socketio.start_background_task`. Kill-switch: `ASYNC_PORTAL_IMAGE_UPLOAD=false` env var.
-- **Rate limiting:** Flask-Limiter on `/register` (10/hr), `/login` (20/min), portal creation (10/day).
+- **Rate limiting:** Flask-Limiter on `/register` (10/hr), `/login` (5/min), portal creation (10/day).
 - **CORS:** controlled by `WEB_APP_ORIGIN` env var (prod web URL) + `CORS_ALLOW_LOCALHOST=true` for local dev against staging.
 - **Admin user:** user ID 45 = Adam. `users_types_id = 3` = Admin in DB checks.
 - **Rep Coach (AI guide):** `app/utils/rep_coach.py` (briefing, read-only search tools, Claude loop) + `app/routes/Coach_Routes/Coach.py` (`GET /api/coach/status`, `POST /api/coach/message`). Off unless `COACH_ENABLED=true` and `ANTHROPIC_API_KEY` are set; optional `COACH_MODEL` (default `claude-sonnet-5-5`) and `COACH_DAILY_LIMIT` (default `40 per day` per member). **Saved conversations + memory:** `coach_messages` and `coach_memories` (`app/models/Coach_Models/`, migration `a7b8c9d0e1f2`), kept separate from user content and chat (the only link is `user_id`). The server owns history: `POST /api/coach/message {text}` (the old `{messages:[...]}` body still works, unsaved). Other routes: `GET/DELETE /api/coach/messages` (members can hard-delete one or all), `GET/PUT/DELETE /api/coach/memory`, and Rep Onboarding under `/api/coach/onboarding/*` (`app/utils/rep_onboarding.py`). Helpers: `app/utils/coach_store.py`. Prompt text: `app/utils/coach_prompts.py` (defaults, overridable with a prompts file via `COACH_PROMPTS_FILE`). The Anthropic client must get a plain `ssl` context — the SDK's default TLS (truststore) recurses forever under gevent.

@@ -3,7 +3,8 @@
 // Two modes:
 //   normal  (project .claude/settings.json, main session): Claude may build across the repo,
 //           including the backend. Adam is ASKED at the moments that reach production:
-//             - a git push that deploys backend code to Adam_July2025/master (Render prod),
+//             - ANY git push to Adam_July2025/master (prod: Vercel web + Render backend), with the
+//               backend files and migrations it carries called out,
 //             - any push to a prod branch on Friday evening, and any force push,
 //             - a database command (flask db upgrade/downgrade/stamp, psql, pg_dump...) that is not
 //               aimed at a local database, or anything mentioning a Render database host,
@@ -180,19 +181,24 @@ function checkPushSegment(seg) {
     const dstName = String(dst || '').replace(/^refs\/heads\//, '').replace(/^origin\//, '')
     if (!PROD_BRANCH.test(dstName)) continue
 
-    const reasons = []
+    // Every push to a prod branch asks: web changes go live on repsomething.com (Vercel) and
+    // backend changes on Render. It should already have been on staging.
+    const reasons = [`This push deploys to PRODUCTION (${dstName}: Vercel web + Render backend).`]
     const changed = git(['diff', '--name-only', `origin/${dstName}..${src}`]) || ''
-    const backendFiles = changed.split('\n').filter((f) => /^my-ios-app\/python_backend\//i.test(f))
+    const files = changed.split('\n').filter(Boolean)
+    const backendFiles = files.filter((f) => /^my-ios-app\/python_backend\//i.test(f))
+    const webFiles = files.filter((f) => /^web-app\//i.test(f))
     if (backendFiles.length) {
       const migrations = backendFiles.filter((f) => /\/migrations\/versions\//i.test(f))
       reasons.push(
-        `This push deploys BACKEND code to production (Render auto-deploys ${dstName}): ${backendFiles.length} backend file(s)` +
+        `It includes ${backendFiles.length} BACKEND file(s)` +
           (migrations.length ? `, including ${migrations.length} MIGRATION file(s) that Adam must then run on the Render shell` : '') +
           '. It should already have passed the backend gate and staging.',
       )
     }
+    if (webFiles.length) reasons.push(`It includes ${webFiles.length} web-app file(s); they should already have been checked on staging.`)
     if (fridayEvening()) reasons.push('It is Friday evening (CLAUDE.md: never deploy on Friday evenings).')
-    if (reasons.length) respond('ask', reasons.join(' ') + ' Confirm Adam wants this push.')
+    respond('ask', reasons.join(' ') + ' Confirm Adam wants this push.')
   }
 }
 

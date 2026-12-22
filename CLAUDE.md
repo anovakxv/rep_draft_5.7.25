@@ -51,6 +51,8 @@ Run `/ship-backend` to walk through this.
 
 Agents live in `.claude/agents/`; run the flows with `/ship-web` and `/ship-backend`.
 - `web-builder` (builds UI in `web-app/`), `web-reviewer` (read-only diff review), `web-tester` (type-check ratchet + build + Playwright smoke tests against **staging**).
+- **Web flow is staging first:** `/ship-web` pushes to `staging`, verifies there, then asks Adam before pushing `Adam_July2025` (prod). The guard asks Adam on **every** push to `Adam_July2025`/`master`.
+- **Look at visual changes:** `cd web-app/e2e && node shots.mjs --label before|after <routes>` screenshots phone + desktop widths against staging data (never prod). Take `before` shots before editing; open the PNGs and check them. See `web-app/e2e/README.md`.
 - `backend-reviewer` and `migration-reviewer`: read-only second opinions on backend diffs and migrations. Backend code itself is written by the main session, never by a subagent.
 - **Subagents can never edit the backend.** `.claude/hooks/guard-paths.mjs` denies subagent edits outside `web-app/` (and to `package.json`, `vercel.json`, `.github/`, `.claude/`, `CLAUDE.md`), and denies git commit/push, `flask`/`alembic`, `npm install` and anything pointing at the prod backend. In the main session it asks Adam only at production moments: backend pushes to `Adam_July2025`, Friday-evening or force pushes, DB commands not aimed at a local database, and edits to committed migrations, deploy config (`Procfile`, `requirements.txt`, `runtime.txt`), iOS core files or the guard itself.
 - Agents never commit, push, merge or deploy. Adam approves each of: commit/push, staging fast-forward, promotion to prod.
@@ -141,6 +143,8 @@ my-ios-app/                    ← repo root
 - **Rep green:** `#8cc65d` | dark green: `#006600`
 - **Modals:** `<Transition name="fade">` + `fixed inset-0 z-50` overlays
 - **TypeScript:** use `ReturnType<typeof setTimeout>` not `NodeJS.Timeout`
+- **Local `web-app/.env` points `VITE_API_BASE_URL` at the PRODUCTION backend.** `npm run dev` therefore reads and writes real data. For design checks use `e2e/shots.mjs` (staging), or run `VITE_API_BASE_URL=https://rep-staging-backend.onrender.com npm run dev` (logged-in calls then need `CORS_ALLOW_LOCALHOST=true` on staging, which is currently not set).
+- **Tailwind 4**, loaded by `src/assets/main.css` (`@import "tailwindcss"`). `tailwind.config.js` is a leftover v3 file and is ignored. No theme tokens yet: colors are arbitrary values like `bg-[#8cc65d]`.
 - **`PortalPage.vue`** uses inline `defineComponent()` + `h()` for sub-components — intentional, don't refactor to separate files
 - **Image uploads:** downscale to 1600px long-edge via canvas before upload (`downscaleImageFile()` in `Edit_Portal.vue`), JPEG 0.85
 - **Socket.IO client:** use `useSocketManager` composable — don't import socket directly

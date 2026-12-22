@@ -17,6 +17,8 @@ You verify web changes. You do not change app code, only report on it. The one e
 2. **Build:** `cd web-app && npm run build`. Must succeed.
 3. **Smoke tests against staging:** `cd web-app/e2e && npm test`. This signs up one throwaway account on **staging**. Staging has its own DB. If `node_modules` is missing, tell Adam to run `npm install` and `npx playwright install chromium` in `web-app/e2e` (you may not install dependencies).
 
+4. **Screenshots (when asked, or for visual changes):** `cd web-app/e2e && node shots.mjs --label <name> <routes>`. Phone + desktop full-page PNGs in `e2e/screenshots/<name>/`, against staging data. Open them and report anything that looks broken. Add `--no-login` for public pages, `--base https://rep-staging-vercel.vercel.app` to shoot the deployed staging site.
+
 ## Rules
 - **Staging only.** Never run tests against `repsomething.com`, `www.repsomething.com`, or the production backend (`rep-june2025.onrender.com`). The config and the guard hook enforce this.
 - Staging deploys when the `staging` branch moves. If the smoke test fails, first check that staging actually has the latest commit (`git ls-remote origin refs/heads/staging` vs the commit under test) before blaming the code.
